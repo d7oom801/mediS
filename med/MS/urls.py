@@ -4,6 +4,7 @@ from .views import *
 
 router = DefaultRouter()
 router.register(r'users', User_view, basename='user')
+router.register(r'clinics', Clinic_view, basename='clinic')
 router.register(r'doctors', Doctor_view, basename='doctor')
 router.register(r'patients', Patient_view, basename='patient')
 router.register(r'feedbacks', Feedback_view, basename='feedback')
@@ -13,11 +14,8 @@ router.register(r'appointments', Appointment_view, basename='appointment')
 
 urlpatterns = [
     path('', include(router.urls)),
-    # Anyone can access this view to get the CSRF cookie
     path('csrf/', GetCSRFToken.as_view(), name='api_csrf'),
-    # Authentication views for login and logout
     path('login/', LoginView.as_view(), name='api_login'),
     path('logout/', LogoutView.as_view(), name='api_logout'),
-    # Check if the user is logged in and get their session info
     path('me/', CheckSessionView.as_view(), name='check_session'),
 ]

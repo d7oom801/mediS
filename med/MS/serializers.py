@@ -2,7 +2,6 @@ from rest_framework import serializers
 from .models import Patient, Doctor, Clinic, Available, Appointment, Specialization, Feedback, CustomUser
 import re
 
-
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = CustomUser
@@ -18,46 +17,47 @@ class UserSerializer(serializers.ModelSerializer):
         user = CustomUser.objects.create_user(**validated_data)
         return user
 
-
 class PatientSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
-
     class Meta:
         model = Patient
         fields = '__all__'
 
+class ClinicSerializer(serializers.ModelSerializer):
+    user = UserSerializer(read_only=True)
+    class Meta:
+        model = Clinic
+        fields = '__all__'
 
 class DoctorSerializer(serializers.ModelSerializer):
     user = UserSerializer()
-
     specialization = serializers.SlugRelatedField(
         slug_field='name',
         queryset=Specialization.objects.all(),
         allow_null=True,
         required=False
     )
+    # I removed the old read_only clinic_name line because your model handles it now!
 
     class Meta:
         model = Doctor
-        fields = '__all__'
+        # Using an explicit list forces Django to accept and save every single one of these fields.
+        fields = [
+            'id', 'user', 'age', 'gender', 'price', 'specialization',
+            'clinic_name', 'qualification', 'Med_id', 'about_me',
+            'years_of_experience', 'is_visible', 'latitude', 'longitude'
+        ]
 
-    # 1. ADD THIS TO FIX THE PHONE/EMAIL ALREADY EXISTS ERROR
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Remove the unique validators from the nested user fields
-        # so Django doesn't block the update when the user keeps their current info
         if 'user' in self.fields:
             if 'phone_number' in self.fields['user'].fields:
                 self.fields['user'].fields['phone_number'].validators = []
             if 'email' in self.fields['user'].fields:
                 self.fields['user'].fields['email'].validators = []
-            # If username also throws this error later, uncomment the line below:
-            # self.fields['user'].fields['username'].validators = []
 
-    # 2. Keep the update method we added previously
     def update(self, instance, validated_data):
         user_data = validated_data.pop('user', None)
-
         instance = super().update(instance, validated_data)
 
         if user_data:
@@ -68,19 +68,11 @@ class DoctorSerializer(serializers.ModelSerializer):
 
         return instance
 
-
-class ClinicSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Clinic
-        fields = '__all__'
-
-
 class AvailableSerializer(serializers.ModelSerializer):
     class Meta:
         model = Available
         fields = '__all__'
         read_only_fields = ['doctor']
-
 
 class AppointmentSerializer(serializers.ModelSerializer):
     class Meta:
@@ -89,11 +81,17 @@ class AppointmentSerializer(serializers.ModelSerializer):
         read_only_fields = ['patient']
 
 
+    def to_representation(self, instance):
+        response = super().to_representation(instance)
+        # Expands the ID into full objects so React can read the names
+        response['doctor'] = DoctorSerializer(instance.doctor).data
+        response['patient'] = PatientSerializer(instance.patient).data
+        return response
+
 class SpecializationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Specialization
         fields = '__all__'
-
 
 class FeedbackSerializer(serializers.ModelSerializer):
     class Meta:
